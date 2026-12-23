@@ -56,7 +56,7 @@ The system provides real-time analytics and automatically triggers danger alerts
 
 ### 1️⃣ Clone the Repository
 
-git clone https://github.com/Ashwin762/CrowdShield-AI.git
+git clone https://github.com/jk2004-ai/CrowdShield-AI.git
 cd CrowdShield-AI
 
 2️⃣ Start Backend
@@ -103,8 +103,7 @@ Database integration
 
 👨‍💻 Author
 
-Ashwin S
+Jai Karthick R
 
-Computer Science Engineering (AI/ML)
+Computer Science Engineering (ME)
 
-Backend & AI Enthusiast
