@@ -1,8 +1,9 @@
+
 import { useState, useEffect } from "react";
 import { motion } from "framer-motion";
 import { useNavigate } from "react-router-dom";
 
-const BASE_URL = "https://crowdshield-backend-l5aw.onrender.com";
+const BASE_URL = "http://127.0.0.1:8000";
 
 function Demo() {
   const navigate = useNavigate();
@@ -13,44 +14,94 @@ function Demo() {
   const [streaming, setStreaming] = useState(false);
   const [results, setResults] = useState(null);
   const [streamKey, setStreamKey] = useState(0);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState("");
 
-const startAnalysis = async () => {
-  const formData = new FormData();
-  formData.append("mode", mode);
+  // START ANALYSIS
+  const startAnalysis = async () => {
+    setError("");
 
-  if (mode === "upload" && file) {
-    formData.append("video", file);
-  }
+    if (mode === "upload" && !file) {
+      setError("Please select a video file first.");
+      return;
+    }
 
-  if (mode === "rtsp" && rtsp) {
-    formData.append("rtsp_url", rtsp);
-  }
+    if (mode === "rtsp" && !rtsp.trim()) {
+      setError("Please enter a valid RTSP URL.");
+      return;
+    }
 
-  await fetch('${BASE_URL}/start', {
-    method: "POST",
-    body: formData,
-  });
+    try {
+      setLoading(true);
 
-  setStreamKey(Date.now());   // 🔥 force stream refresh
-  setStreaming(true);
-  setResults(null);
-};
+      const formData = new FormData();
+      formData.append("mode", mode);
 
-  const stopAnalysis = async () => {
-    await fetch('${BASE_URL}/stop', {
-      method: "POST",
-    });
+      if (mode === "upload") {
+        formData.append("video", file);
+      }
 
-    setStreaming(false);
+      if (mode === "rtsp") {
+        formData.append("rtsp_url", rtsp);
+      }
+
+      const response = await fetch(`${BASE_URL}/start`, {
+        method: "POST",
+        body: formData,
+      });
+
+      if (!response.ok) {
+        throw new Error("Failed to start analysis.");
+      }
+
+      await response.json();
+
+      setResults(null);
+      setStreamKey(Date.now());
+      setStreaming(true);
+
+    } catch (err) {
+      setError(err.message || "Backend connection failed.");
+      setStreaming(false);
+    } finally {
+      setLoading(false);
+    }
   };
 
+  // STOP ANALYSIS
+  const stopAnalysis = async () => {
+    try {
+      await fetch(`${BASE_URL}/stop`, {
+        method: "POST",
+      });
+
+      setStreaming(false);
+    } catch (err) {
+      setError("Unable to stop analysis.");
+    }
+  };
+
+  // FETCH LIVE RESULTS
   useEffect(() => {
     if (!streaming) return;
 
     const interval = setInterval(async () => {
-      const response = await fetch('${BASE_URL}/results');
-      const data = await response.json();
-      setResults(data);
+      try {
+        const response = await fetch(`${BASE_URL}/results`);
+
+        if (!response.ok) {
+          throw new Error("Failed to fetch results.");
+        }
+
+        const data = await response.json();
+        setResults(data);
+
+        if (data.video_finished) {
+          setStreaming(false);
+        }
+      } catch (err) {
+        console.error("Results error:", err);
+      }
     }, 1000);
 
     return () => clearInterval(interval);
@@ -60,7 +111,7 @@ const startAnalysis = async () => {
     <div className="min-h-screen bg-black text-white p-8 relative overflow-hidden">
 
       {/* Background Glow */}
-      <div className="absolute inset-0 bg-gradient-to-0br from-blue-900 via-purple-900 to-black opacity-40 blur-3xl"></div>
+      <div className="absolute inset-0 bg-gradient-to-br from-blue-900 via-purple-900 to-black opacity-40 blur-3xl"></div>
 
       {/* Back Button */}
       <button
@@ -70,6 +121,7 @@ const startAnalysis = async () => {
         ← Back
       </button>
 
+      {/* Dashboard Title */}
       <motion.h1
         initial={{ opacity: 0, y: -40 }}
         animate={{ opacity: 1, y: 0 }}
@@ -81,7 +133,7 @@ const startAnalysis = async () => {
       <div className="relative z-10 max-w-6xl mx-auto bg-white/5 backdrop-blur-2xl p-10 rounded-3xl shadow-2xl border border-white/10">
 
         {/* MODE SELECTOR */}
-        <div className="flex gap-6 justify-center mb-8">
+        <div className="flex gap-6 justify-center mb-8 flex-wrap">
           <button
             onClick={() => setMode("upload")}
             className={`px-4 py-2 rounded-lg ${
@@ -116,7 +168,7 @@ const startAnalysis = async () => {
             type="file"
             accept="video/*"
             onChange={(e) => setFile(e.target.files[0])}
-            className="mb-4"
+            className="mb-4 block w-full"
           />
         )}
 
@@ -130,25 +182,34 @@ const startAnalysis = async () => {
           />
         )}
 
+        {/* ERROR MESSAGE */}
+        {error && (
+          <div className="mt-4 p-3 bg-red-600/20 border border-red-500 rounded-lg text-red-300">
+            {error}
+          </div>
+        )}
+
         {/* START / STOP BUTTONS */}
         <div className="flex gap-4 justify-center mt-4">
           <button
             onClick={startAnalysis}
-            className="bg-cyan-500 px-6 py-2 rounded-lg text-black font-semibold hover:scale-105 transition"
+            disabled={loading}
+            className="bg-cyan-500 px-6 py-2 rounded-lg text-black font-semibold hover:scale-105 transition disabled:opacity-50"
           >
-            Start Analysis
+            {loading ? "Starting..." : "Start Analysis"}
           </button>
 
           <button
             onClick={stopAnalysis}
-            className="bg-red-600 px-6 py-2 rounded-lg hover:bg-red-700 transition"
+            disabled={!streaming}
+            className="bg-red-600 px-6 py-2 rounded-lg hover:bg-red-700 transition disabled:opacity-50"
           >
             Stop
           </button>
         </div>
 
         {/* ALERT BANNER */}
-        {results && results.danger && (
+        {results?.danger && (
           <motion.div
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
@@ -160,40 +221,51 @@ const startAnalysis = async () => {
 
         {/* LIVE METRICS */}
         {results && (
-          <div className="mt-8 grid grid-cols-3 gap-8 text-center">
+          <div className="mt-8 grid grid-cols-1 md:grid-cols-3 gap-8 text-center">
+
             <div className="bg-black/60 p-6 rounded-2xl">
-              <p className="text-gray-400">Current</p>
+              <p className="text-gray-400">Current People</p>
               <p className="text-4xl font-bold text-cyan-400">
                 {results.current_people}
               </p>
             </div>
 
             <div className="bg-black/60 p-6 rounded-2xl">
-              <p className="text-gray-400">Unique</p>
+              <p className="text-gray-400">Unique People</p>
               <p className="text-4xl font-bold text-purple-400">
                 {results.unique_people}
               </p>
             </div>
 
             <div className="bg-black/60 p-6 rounded-2xl">
-              <p className="text-gray-400">Frames</p>
+              <p className="text-gray-400">Processed Frames</p>
               <p className="text-4xl font-bold text-blue-400">
                 {results.total_frames}
               </p>
             </div>
+
           </div>
         )}
 
-        {/* LIVE STREAM */}
+        {/* LIVE VIDEO STREAM */}
         {streaming && (
           <div className="mt-10">
+            <h2 className="text-xl font-semibold mb-4 text-center">
+              Live Crowd Detection
+            </h2>
+
             <img
-              src='${BASE_URL}/stream'
-              alt="Live Stream"
+              key={streamKey}
+              src={`${BASE_URL}/stream?key=${streamKey}`}
+              alt="Live Crowd Detection Stream"
               className="w-full rounded-2xl shadow-2xl border border-white/10"
+              onError={() => {
+                setError("Video stream failed. Check the backend terminal.");
+              }}
             />
           </div>
         )}
+
       </div>
     </div>
   );

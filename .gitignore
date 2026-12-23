@@ -1,6 +1,28 @@
-<img
-  src={`http://127.0.0.1:8000/stream?key=${streamKey}`}
-  alt="Live Stream"
-  className="w-full rounded-2xl shadow-2xl border border-white/10"
-/>
+
+# Python
+venv/
+__pycache__/
+*.pyc
+.env
+
+# Frontend
+node_modules/
+dist/
+dist-ssr/
+
+# YOLO model
 yolov8n.pt
+
+# Temporary videos
+temp_upload.mp4
+
+# Logs
+*.log
+
+# IDE
+.vscode/
+.idea/
+
+# Operating system
+.DS_Store
+Thumbs.db
